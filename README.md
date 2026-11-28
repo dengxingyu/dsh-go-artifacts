@@ -37,7 +37,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile web add github:[GITHUB_OWNER]/dsh-go-artifacts
+dsh plugin --profile web add github:owner/dsh-go-artifacts
 ```
 
 装完在 App 里：对话详情页 →「插件」页签 →「对话产物」，或「全部功能」里找同名面板。改了 `lib/` 里的代码要在 App 的「引擎」页重启引擎才生效。
