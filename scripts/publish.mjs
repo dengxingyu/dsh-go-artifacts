@@ -202,6 +202,13 @@ const stepRelease = async (owner) => {
     console.log(`已发 Release：${TAG}`)
   }
   if (DRY) return console.log('[dry] 跳过附件上传')
+  // 重发版时同名附件会 already_exists：先删掉旧的再传，资产名保持不带版本。
+  for (const asset of release.assets ?? []) {
+    if (asset.name === `${REPO_NAME}.tgz`) {
+      await api('DELETE', `/repos/${repo}/releases/assets/${asset.id}`)
+      console.log(`已删旧附件：${asset.name}`)
+    }
+  }
   await api('POST', `https://uploads.github.com/repos/${repo}/releases/${release.id}/assets?name=${REPO_NAME}.tgz`, readFileSync(tgz), {
     raw: true,
     headers: { 'content-type': 'application/gzip' },
