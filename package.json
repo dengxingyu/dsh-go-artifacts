@@ -1,0 +1,78 @@
+{
+  "name": "dsh-go-artifacts",
+  "version": "0.1.0",
+  "description": "Chat artifacts panel for the dsh-go native phone UI: workspace temp files grouped by the conversation that produced them, multi-select and batch delete, with a one-tap clean-up of everything.",
+  "license": "MIT",
+  "author": "[GITHUB_OWNER]",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-go",
+    "deepseek-harness",
+    "harness",
+    "plugin",
+    "artifacts",
+    "cleanup",
+    "workspace",
+    "dshGo"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/[GITHUB_OWNER]/dsh-go-artifacts.git"
+  },
+  "homepage": "https://github.com/[GITHUB_OWNER]/dsh-go-artifacts#readme",
+  "bugs": {
+    "url": "https://github.com/[GITHUB_OWNER]/dsh-go-artifacts/issues"
+  },
+  "engines": {
+    "node": ">=22.19",
+    "dsh": ">=0.2.1-rc.2 <0.3.0-0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "对话产物",
+      "en": "Artifacts"
+    },
+    "icon": "storage",
+    "contributes": {
+      "panels": [
+        {
+          "id": "artifacts",
+          "title": {
+            "zh": "对话产物",
+            "en": "Artifacts"
+          },
+          "icon": "storage",
+          "placement": [
+            "session.tab",
+            "features"
+          ]
+        }
+      ]
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
