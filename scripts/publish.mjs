@@ -16,14 +16,27 @@
 //   DRY_RUN=1  只打印将要做的请求，不发
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO_DIR = resolve(HERE, '..')
 const LIST_REPO = 'awesome-dsh-plugin/awesome-dsh-plugin'
-const TOKEN = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN
+const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+const TOKEN_FILE = join(HOME, 'github-token')
+/** token 优先级：环境变量 > node scripts/login.mjs 存下的文件。 */
+const readToken = () => {
+  const fromEnv = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN
+  if (typeof fromEnv === 'string' && fromEnv !== '') return fromEnv.trim()
+  try {
+    const saved = readFileSync(TOKEN_FILE, 'utf8').trim()
+    return saved === '' ? undefined : saved
+  } catch {
+    return undefined
+  }
+}
+const TOKEN = readToken()
 const DRY = process.env.DRY_RUN === '1'
 const REPO_NAME = process.env.REPO_NAME ?? 'dsh-go-artifacts'
 const TAG = process.env.RELEASE_TAG ?? 'v0.1.0'
@@ -36,10 +49,14 @@ const arg = (name) => {
 const STEP = arg('--step') ?? 'all'
 const WANT_NPM = process.argv.includes('--npm')
 
-if (!TOKEN) {
-  console.error('缺少 GH_TOKEN。先建一个带 repo 权限的 token：https://github.com/settings/tokens')
+if (TOKEN === undefined) {
+  console.error('还没登录。先跑：node scripts/login.mjs（手机浏览器里输一个 8 位码即可）')
+  console.error('或者 export GH_TOKEN=ghp_xxx 再跑本脚本。')
   process.exit(1)
 }
+
+const RETRIES = Number(process.env.GH_RETRIES ?? 5)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const api = async (method, path, body, { raw = false, headers = {} } = {}) => {
   const url = path.startsWith('http') ? path : `https://api.github.com${path}`
@@ -47,7 +64,24 @@ const api = async (method, path, body, { raw = false, headers = {} } = {}) => {
     console.log(`[dry] ${method} ${url}`)
     return undefined
   }
+  let last
+  for (let attempt = 0; attempt < RETRIES; attempt += 1) {
+    try {
+      return await apiOnce(method, url, body, { raw, headers })
+    } catch (error) {
+      last = error
+      // 只在网络层失败时重试；4xx 直接抛给调用方。
+      if (!/fetch failed|CONNECT_TIMEOUT|ECONNRESET|EAI_AGAIN|UND_ERR|aborted/i.test(error.message)) throw error
+      console.error(`  网络第 ${attempt + 1}/${RETRIES} 次失败，重试……`)
+      await sleep(1000 * (attempt + 1))
+    }
+  }
+  throw last
+}
+
+const apiOnce = async (method, url, body, { raw = false, headers = {} } = {}) => {
   const res = await fetch(url, {
+    signal: AbortSignal.timeout(60_000),
     method,
     headers: {
       authorization: `Bearer ${TOKEN}`,
@@ -62,6 +96,24 @@ const api = async (method, path, body, { raw = false, headers = {} } = {}) => {
   const text = await res.text()
   if (!res.ok) throw new Error(`${method} ${url} → ${res.status}\n${text.slice(0, 800)}`)
   return text === '' ? undefined : JSON.parse(text)
+}
+
+const AUTH_HEADER = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${TOKEN}`).toString('base64')}`
+
+/** 带 token 的一次性 git 调用：token 只在进程参数里，不写进仓库配置。 */
+const authArgs = (sub, rest) => ['-c', `http.extraheader=${AUTH_HEADER}`, sub, ...rest]
+const gitPush = (cwd, args) => {
+  const attempts = Number(process.env.GH_RETRIES ?? 5)
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      execFileSync('git', authArgs(args[0], args.slice(1)), { cwd, stdio: 'inherit' })
+      return
+    } catch (error) {
+      if (i === attempts - 1) throw error
+      console.error(`  git ${args[0]} 第 ${i + 1}/${attempts} 次失败，重试……`)
+      execFileSync('sleep', [String(i + 2)])
+    }
+  }
 }
 
 const git = (args, cwd = REPO_DIR) => execFileSync('git', args, { cwd, stdio: 'inherit' })
@@ -115,11 +167,12 @@ const stepRepo = async (owner) => {
   } catch {
     console.log('没有新改动需要提交')
   }
-  const remote = `https://x-access-token:${TOKEN}@github.com/${repo}.git`
+  // remote 只存干净 URL，token 走一次性 http.extraheader，不落进 .git/config。
+  const cleanRemote = `https://github.com/${repo}.git`
   const remotes = execFileSync('git', ['remote'], { cwd: REPO_DIR, encoding: 'utf8' }).split('\n')
-  if (remotes.includes('origin')) git(['remote', 'set-url', 'origin', remote])
-  else git(['remote', 'add', 'origin', remote])
-  git(['push', '-u', 'origin', 'HEAD:main', '--force'])
+  if (remotes.includes('origin')) git(['remote', 'set-url', 'origin', cleanRemote])
+  else git(['remote', 'add', 'origin', cleanRemote])
+  gitPush(REPO_DIR, ['push', '-u', 'origin', 'HEAD:main', '--force'])
   console.log(`已推送：https://github.com/${repo}`)
 
   // 2. dsh-plugin topic（收录要求）。
@@ -201,8 +254,8 @@ const stepPr = async (owner) => {
 
   const tmp = mkdtempSync(join(tmpdir(), 'awesome-'))
   try {
-    const forkUrl = `https://x-access-token:${TOKEN}@github.com/${owner}/${LIST_REPO.split('/')[1]}.git`
-    execFileSync('git', ['clone', '--depth', '1', forkUrl, tmp], { stdio: 'inherit' })
+    const forkUrl = `https://github.com/${owner}/${LIST_REPO.split('/')[1]}.git`
+    execFileSync('git', authArgs('clone', ['--depth', '1', forkUrl, tmp]), { stdio: 'inherit' })
     execFileSync('git', ['checkout', '-b', `entry/${REPO_NAME}`], { cwd: tmp, stdio: 'inherit' })
     execFileSync('mkdir', ['-p', join(tmp, 'data', 'plugins')])
     writeFileSync(join(tmp, 'data', 'plugins', `${slug}.yml`), yaml)
@@ -218,7 +271,7 @@ const stepPr = async (owner) => {
       `Preview: \`dsh plugin --profile web add github:${repo}\` then chat detail → Plugins → 对话产物.`,
     ].join('\n')
     execFileSync('git', ['-c', 'user.name=' + owner, '-c', 'user.email=' + `${owner}@users.noreply.github.com`, 'commit', '-am', `Add ${repo}`], { cwd: tmp, stdio: 'inherit' })
-    execFileSync('git', ['push', 'origin', `HEAD:entry/${REPO_NAME}`], { cwd: tmp, stdio: 'inherit' })
+    gitPush(tmp, ['push', 'origin', `HEAD:entry/${REPO_NAME}`])
 
     const pr = await api('POST', `/repos/${LIST_REPO}/pulls`, {
       title: `Add ${repo}`,
