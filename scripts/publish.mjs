@@ -270,7 +270,8 @@ const stepPr = async (owner) => {
       '',
       `Preview: \`dsh plugin --profile web add github:${repo}\` then chat detail → Plugins → 对话产物.`,
     ].join('\n')
-    execFileSync('git', ['-c', 'user.name=' + owner, '-c', 'user.email=' + `${owner}@users.noreply.github.com`, 'commit', '-am', `Add ${repo}`], { cwd: tmp, stdio: 'inherit' })
+    execFileSync('git', ['add', '-A'], { cwd: tmp, stdio: 'inherit' })
+    execFileSync('git', ['-c', 'user.name=' + owner, '-c', 'user.email=' + `${owner}@users.noreply.github.com`, 'commit', '-m', `Add ${repo}`], { cwd: tmp, stdio: 'inherit' })
     gitPush(tmp, ['push', 'origin', `HEAD:entry/${REPO_NAME}`])
 
     const pr = await api('POST', `/repos/${LIST_REPO}/pulls`, {

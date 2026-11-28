@@ -34,6 +34,22 @@
 - 删除是直接 unlink，不进回收站，所以两个入口都要确认；先在单个对话里勾选删更稳。
 - 不碰源码、配置、用户交付物——只有符合上面规则的候选文件会出现在列表里。
 
+## 发布 / 更新
+
+仓库自带两个脚本，登录一次就能重复用：
+
+```sh
+node scripts/login.mjs              # GitHub 设备码登录，token 存 ~/.dsh/github-token（600）
+node scripts/login.mjs --status     # 看 token 属于谁、有哪些 scope
+node scripts/publish.mjs            # 建仓库 → 推 main → 打 topic → 发 Release → 提条目 PR
+node scripts/publish.mjs --step repo|release|pr
+node scripts/login.mjs --logout
+```
+
+- token 不进 `git config`：推送走一次性 `http.extraheader`，`git remote -v` 里只有干净 URL。
+- 网络会瞬断，所有 API 与 push 都带退避重试（`GH_RETRIES` 可调）。
+- `GH_OWNER` 缺省取 token 的登录名；`DRY_RUN=1` 只打印请求。
+
 ## 安装
 
 ```sh
