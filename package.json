@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Chat artifacts panel for the dsh-go native phone UI: workspace temp files grouped by the conversation that produced them, multi-select and batch delete, with a one-tap clean-up of everything.",
   "license": "MIT",
-  "author": "owner",
+  "author": "[GITHUB_OWNER]",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -30,11 +30,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/owner/dsh-go-artifacts.git"
+    "url": "git+https://github.com/[GITHUB_OWNER]/dsh-go-artifacts.git"
   },
-  "homepage": "https://github.com/owner/dsh-go-artifacts#readme",
+  "homepage": "https://github.com/[GITHUB_OWNER]/dsh-go-artifacts#readme",
   "bugs": {
-    "url": "https://github.com/owner/dsh-go-artifacts/issues"
+    "url": "https://github.com/[GITHUB_OWNER]/dsh-go-artifacts/issues"
   },
   "engines": {
     "node": ">=22.19",

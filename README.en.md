@@ -37,7 +37,7 @@ It reads the local session logs at `$DSH_HOME/sessions/…/session.v4.jsonl*` (z
 ## Install
 
 ```sh
-dsh plugin --profile web add github:owner/dsh-go-artifacts
+dsh plugin --profile web add github:[GITHUB_OWNER]/dsh-go-artifacts
 ```
 
 In the app: chat detail → Plugins tab → Artifacts, or the panel of the same name under All features. After editing `lib/`, restart the engine from the app's Engine page.

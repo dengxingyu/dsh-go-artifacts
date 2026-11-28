@@ -91,6 +91,11 @@ const stepRepo = async (owner) => {
     console.log(`已建仓库：${repo}`)
   }
 
+  if (DRY) {
+    console.log(`[dry] 将写入 data/plugins 的仓库地址：${repo}`)
+    return
+  }
+
   // 作者的 GitHub 用户名写进 package.json 与 README，别把占位符推上去。
   const fill = (file) => {
     const p = join(REPO_DIR, file)
@@ -103,6 +108,7 @@ const stepRepo = async (owner) => {
   }
   for (const f of ['package.json', 'README.md', 'README.en.md', 'LICENSE']) fill(f)
 
+
   git(['add', '-A'])
   try {
     git(['-c', 'user.name=' + owner, '-c', 'user.email=' + `${owner}@users.noreply.github.com`, 'commit', '-m', `${PKG.name} ${PKG.version}: publish`])
@@ -110,7 +116,9 @@ const stepRepo = async (owner) => {
     console.log('没有新改动需要提交')
   }
   const remote = `https://x-access-token:${TOKEN}@github.com/${repo}.git`
-  try { git(['remote', 'set-url', 'origin', remote]) } catch { git(['remote', 'add', 'origin', remote]) }
+  const remotes = execFileSync('git', ['remote'], { cwd: REPO_DIR, encoding: 'utf8' }).split('\n')
+  if (remotes.includes('origin')) git(['remote', 'set-url', 'origin', remote])
+  else git(['remote', 'add', 'origin', remote])
   git(['push', '-u', 'origin', 'HEAD:main', '--force'])
   console.log(`已推送：https://github.com/${repo}`)
 
